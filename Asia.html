@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <title>Asia‑Tetris med Flaggquiz</title>
+  <style>
+    body {
+      background: #111;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    canvas {
+      background: #000;
+      border: 3px solid #fff;
+      margin-top: 20px;
+    }
+    #quiz {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #quizBox {
+      background: #222;
+      padding: 30px;
+      border-radius: 10px;
+      width: 300px;
+    }
+    .flag {
+      font-size: 80px;
+    }
+    button {
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🧱 Asia‑Tetris 🏳️</h1>
+<p>Fullfør en linje for å få et flagg‑spørsmål!</p>
+
+<canvas id="game" width="300" height="600"></canvas>
+
+<div id="quiz">
+  <div id="quizBox">
+    <div class="flag" id="flag"></div>
+    <div id="answers"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scale = 30;
+ctx.scale(scale, scale);
+
+const rows = 20;
+const cols = 10;
+
+let arena = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+const pieces = {
+  T: [[0,1,0],[1,1,1]],
+  O: [[1,1],[1,1]],
+  L: [[0,0,1],[1,1,1]],
+  J: [[1,0,0],[1,1,1]],
+  I: [[1,1,1,1]],
+  S: [[0,1,1],[1,1,0]],
+  Z: [[1,1,0],[0,1,1]]
+};
+
+let player = {
+  pos: {x: 3, y: 0},
+  matrix: null
+};
+
+function createPiece() {
+  const types = Object.keys(pieces);
+  return pieces[types[Math.floor(Math.random()*types.length)]];
+}
+
+function drawMatrix(matrix, offset) {
+  matrix.forEach((row,y) => {
+    row.forEach((value,x) => {
+      if (value) {
+        ctx.fillStyle = "lime";
+        ctx.fillRect(x+offset.x, y+offset.y, 1, 1);
+      }
+    });
+  });
+}
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  drawMatrix(arena, {x:0,y:0});
+  drawMatrix(player.matrix, player.pos);
+}
+
+function collide() {
+  for (let y=0;y<player.matrix.length;y++) {
+    for (let x=0;x<player.matrix[y].length;x++) {
+      if (player.matrix[y][x] &&
+          (arena[y+player.pos.y] &&
+           arena[y+player.pos.y][x+player.pos.x]) !== 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function merge() {
+  player.matrix.forEach((row,y) => {
+    row.forEach((value,x) => {
+      if (value) {
+        arena[y+player.pos.y][x+player.pos.x] = 1;
+      }
+    });
+  });
+}
+
+function sweep() {
+  for (let y = arena.length - 1; y >= 0; y--) {
+    if (arena[y].every(v => v !== 0)) {
+      arena.splice(y,1);
+      arena.unshift(Array(cols).fill(0));
+      askQuestion();
+      return;
+    }
+  }
+}
+
+function playerDrop() {
+  player.pos.y++;
+  if (collide()) {
+    player.pos.y--;
+    merge();
+    sweep();
+    resetPlayer();
+  }
+}
+
+function resetPlayer() {
+  player.matrix = createPiece();
+  player.pos.y = 0;
+  player.pos.x = 3;
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") player.pos.x--;
+  if (e.key === "ArrowRight") player.pos.x++;
+  if (e.key === "ArrowDown") playerDrop();
+});
+
+resetPlayer();
+
+let lastTime = 0;
+function update(time = 0) {
+  if (time - lastTime > 500 && !quizActive) {
+    playerDrop();
+    lastTime = time;
+  }
+  draw();
+  requestAnimationFrame(update);
+}
+update();
+
+/* QUIZ */
+
+const questions = [
+  {flag:"🇯🇵", correct:"Japan", answers:["Kina","Japan","Thailand","Vietnam"]},
